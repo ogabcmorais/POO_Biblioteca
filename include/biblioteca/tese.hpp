@@ -2,9 +2,11 @@
 #define BIBLIOTECA_TESE_HPP
 
 #include <string>
+#include "biblioteca/contador_de_instancias.hpp"
 #include "biblioteca/item_acervo.hpp"
 
-class Tese final : public ItemAcervo {
+class Tese final : public ItemAcervo,
+                   public contador_de_instancias<Tese> {
 public:
     Tese(std::string titulo, int ano, std::string autor, std::string orientador);
 
