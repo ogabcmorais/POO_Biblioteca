@@ -1,18 +1,10 @@
 #include "biblioteca/livro.hpp"
 #include <utility>
 
-int Livro::vivos_ = 0;
-int Livro::criados_ = 0;
-
 Livro::Livro(std::string titulo, int ano, std::string autor)
     : ItemAcervo(std::move(titulo), ano),
       autor_(std::move(autor)),
-      emprestado_(false) {
-    ++vivos_;
-    ++criados_;
-}
-
-Livro::~Livro() { --vivos_; }
+      emprestado_(false) {}
 
 std::string Livro::tipo() const { return "Livro"; }
 
@@ -35,7 +27,3 @@ void Livro::devolver() { emprestado_ = false; }
 bool Livro::estaEmprestado() const { return emprestado_; }
 
 const std::string& Livro::getAutor() const { return autor_; }
-
-int Livro::vivos() { return vivos_; }
-
-int Livro::criados() { return criados_; }
