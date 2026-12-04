@@ -1,8 +1,14 @@
+#include <cstddef>
 #include <iostream>
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <utility>
+#include <variant>
 #include "biblioteca/acervo.hpp"
+#include "biblioteca/catalogacao.hpp"
 #include "biblioteca/contrato.hpp"
+#include "biblioteca/erros.hpp"
 #include "biblioteca/emprestavel.hpp"
 #include "biblioteca/livro.hpp"
 #include "biblioteca/revista.hpp"
@@ -49,11 +55,114 @@ void secaoContadores() {
         Livro a("Dom Casmurro", 1899, "Machado de Assis");
         Livro b("Memorias Postumas", 1881, "Machado de Assis");
         Livro c("Capitaes da Areia", 1937, "Jorge Amado");
-        std::cout << "dentro do escopo: livros vivos=" << Livro::vivos()
-                  << " criados=" << Livro::criados() << '\n';
+        std::cout << "dentro do escopo: livros vivos=" << Livro::vivos
+                  << " criados=" << Livro::criados << '\n';
     }
-    std::cout << "depois do escopo: livros vivos=" << Livro::vivos()
-              << " criados=" << Livro::criados() << '\n';
+    std::cout << "depois do escopo: livros vivos=" << Livro::vivos
+              << " criados=" << Livro::criados << '\n';
+}
+
+void imprimirContadores(std::string_view quando) {
+    std::cout << quando << ": Livro vivos=" << Livro::vivos
+              << " criados=" << Livro::criados
+              << " | Revista vivos=" << Revista::vivos
+              << " criados=" << Revista::criados
+              << " | Tese vivos=" << Tese::vivos << " criados=" << Tese::criados << '\n';
+}
+
+void secaoTemplates() {
+    std::cout << "\n=== 4. os templates ===\n";
+
+    Acervo geral("Catalogo Geral");             // AcervoDe<ItemAcervo>
+    geral += std::make_unique<Revista>("Ciencia em Pauta", 2025, 13);
+    geral += std::make_unique<Tese>("Grafos e Redes Urbanas", 2023, "Joao Lima",
+                                    "Profa. Marta Reis");
+    geral += std::make_unique<Tese>("Codigos Corretores de Erros", 2021, "Lia Torres",
+                                    "Prof. Paulo Nunes");
+    geral += std::make_unique<Livro>("Iracema", 1865, "Jose de Alencar");
+
+    Circulacao balcao("Estante de Circulacao");  // AcervoDe<Livro>
+    auto emprestado = std::make_unique<Livro>("O Ateneu", 1888, "Raul Pompeia");
+    emprestado->emprestar();
+    balcao += std::move(emprestado);
+    balcao += std::make_unique<Livro>("Senhora", 1875, "Jose de Alencar");
+
+    std::cout << geral << '\n';
+    std::cout << "situacao (AcervoDe<ItemAcervo>): " << geral.situacao() << '\n';
+    std::cout << balcao << '\n';
+    std::cout << "situacao (AcervoDe<Livro>):      " << balcao.situacao() << '\n';
+
+    std::cout << "\ncontadores do CRTP, um por tipo:\n";
+    imprimirContadores("dentro do escopo");
+}
+
+void secaoErros() {
+    std::cout << "\n=== 5. os erros ===\n";
+
+    Acervo importado("Importacao de Registros");
+
+    std::cout << "-- E3: interpretar_registro (variant) --\n";
+    const std::string_view registros[] = {
+        "livro;Quincas Borba;1891;Machado de Assis",
+        "revista;Ciencia em Pauta;2025;0",
+        "mapa;Paraiba 1900;1900",
+        "tese;Algebra Linear Aplicada;2027;Ana Souza;Prof. Carlos Lima",
+        "livro;;1934;Graciliano Ramos",
+        "livro;A Bagaceira;mil novecentos;Jose Americo de Almeida",
+        "tese;Topologia;2020;Pedro Alves",
+    };
+    for (const std::string_view registro : registros) {
+        auto resposta = interpretar_registro(registro);
+        if (auto* motivo = std::get_if<MotivoRecusa>(&resposta)) {
+            std::cout << "recusado: \"" << registro << "\" -> " << descrever(*motivo)
+                      << '\n';
+        } else {
+            auto& item = std::get<std::unique_ptr<ItemAcervo>>(resposta);
+            std::cout << "aceito:   " << *item << '\n';
+            importado += std::move(item);
+        }
+    }
+
+    std::cout << "\n-- E2: posicao_de (optional) --\n";
+    for (const std::string_view titulo : {std::string_view{"Quincas Borba"},
+                                          std::string_view{"Os Sertoes"}}) {
+        const std::optional<std::size_t> posicao = importado.posicao_de(titulo);
+        if (posicao) {
+            std::cout << "\"" << titulo << "\": na posicao " << *posicao << '\n';
+        } else {
+            std::cout << "\"" << titulo << "\": nullopt (nao esta no acervo)\n";
+        }
+    }
+
+    std::cout << "\n-- E1: exigir(posicao) (excecao de acesso) --\n";
+    std::cout << "exigir(0): " << importado.exigir(0) << '\n';
+    try {
+        std::cout << importado.exigir(5) << '\n';
+    } catch (const ItemInacessivel& e) {
+        std::cout << "ItemInacessivel: " << e.what() << " [posicao=" << e.posicao()
+                  << ", total=" << e.total() << "]\n";
+    }
+
+    std::cout << "\n-- E4: o par de promessas, mesma entrada --\n";
+    const std::string_view ruim = "revista;Ciencia em Pauta;2025;0";
+    std::cout << "entrada: \"" << ruim << "\"\n";
+
+    auto resposta = interpretar_registro(ruim);
+    if (auto* motivo = std::get_if<MotivoRecusa>(&resposta)) {
+        std::cout << "interpretar_registro -> responde: " << descrever(*motivo) << '\n';
+    } else {
+        std::cout << "interpretar_registro -> responde: aceito\n";
+    }
+
+    try {
+        auto item = exigir_registro(ruim);
+        std::cout << "exigir_registro      -> devolveu: " << *item << '\n';
+    } catch (const RegistroInvalido& e) {
+        std::cout << "exigir_registro      -> lancou RegistroInvalido: " << e.what()
+                  << " [motivo: " << descrever(e.motivo()) << "]\n";
+    } catch (const ErroBiblioteca& e) {
+        std::cout << "exigir_registro      -> lancou ErroBiblioteca: " << e.what() << '\n';
+    }
 }
 
 }  // namespace
@@ -62,7 +171,11 @@ int main() {
     secaoAcervoPolimorfico();
     secaoOperadores();
     secaoContadores();
+    secaoTemplates();
+    imprimirContadores("depois do escopo");
+    secaoErros();
 
-    std::cout << "vivos=" << Livro::vivos() << '\n';
+    // soma dos contadores de cada tipo do CRTP.
+    std::cout << "vivos=" << Livro::vivos + Revista::vivos + Tese::vivos << '\n';
     return 0;
 }
