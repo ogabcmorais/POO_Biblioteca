@@ -2,9 +2,11 @@
 #define BIBLIOTECA_REVISTA_HPP
 
 #include <string>
+#include "biblioteca/contador_de_instancias.hpp"
 #include "biblioteca/item_acervo.hpp"
 
-class Revista final : public ItemAcervo {
+class Revista final : public ItemAcervo,
+                      public contador_de_instancias<Revista> {
 public:
     Revista(std::string titulo, int ano, int edicao);
 
