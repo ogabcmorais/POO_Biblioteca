@@ -3,10 +3,16 @@
 
 #include <cstddef>
 #include <memory>
+#include <stdexcept>
+#include <string_view>
 #include <type_traits>
+#include <variant>
 #include <vector>
 
 #include "biblioteca/acervo.hpp"
+#include "biblioteca/catalogacao.hpp"
+#include "biblioteca/contador_de_instancias.hpp"
+#include "biblioteca/erros.hpp"
 #include "biblioteca/emprestavel.hpp"
 #include "biblioteca/item_acervo.hpp"
 #include "biblioteca/livro.hpp"
@@ -67,5 +73,43 @@ static_assert(std::is_base_of_v<std::vector<std::unique_ptr<ItemAcervo>>, Acervo
               "R9: Acervo deve derivar do vector<unique_ptr<ItemAcervo>>");
 static_assert(!std::is_convertible_v<Acervo*, std::vector<std::unique_ptr<ItemAcervo>>*>,
               "R9: a heranca deve ser privada: Acervo nao pode virar vector");
+
+// ---------------------------------------------------------------- Unidade III
+
+static_assert(!std::is_same_v<AcervoDe<ItemAcervo>, AcervoDe<Livro>>,
+              "T1: cada T gera um tipo distinto de acervo");
+static_assert(!std::is_convertible_v<Circulacao*, Acervo*> &&
+                  !std::is_convertible_v<Acervo*, Circulacao*>,
+              "T1: Circulacao e Acervo nao convertem um no outro");
+
+static_assert(std::is_base_of_v<contador_de_instancias<Livro>, Livro>,
+              "T4: Livro deve derivar de contador_de_instancias<Livro>");
+static_assert(std::is_base_of_v<contador_de_instancias<Revista>, Revista>,
+              "T4: Revista deve derivar de contador_de_instancias<Revista>");
+static_assert(std::is_base_of_v<contador_de_instancias<Tese>, Tese>,
+              "T4: Tese deve derivar de contador_de_instancias<Tese>");
+static_assert(!std::is_base_of_v<contador_de_instancias<ItemAcervo>, Livro>,
+              "T4: o contador nao pode ser o da base, senao todos contam juntos");
+
+static_assert(!std::has_virtual_destructor_v<contador_de_instancias<Livro>>,
+              "T4: o destrutor do contador nao e virtual (nao ha vtable a pagar)");
+static_assert(!std::is_destructible_v<contador_de_instancias<Livro>> &&
+                  !std::is_default_constructible_v<contador_de_instancias<Livro>>,
+              "T4: construtor e destrutor do contador sao protegidos");
+
+static_assert(std::is_base_of_v<std::runtime_error, ErroBiblioteca>,
+              "E1: a raiz deriva de std::runtime_error");
+static_assert(std::is_base_of_v<ErroBiblioteca, RegistroInvalido> &&
+                  std::is_base_of_v<ErroBiblioteca, ItemInacessivel>,
+              "E1: as duas folhas derivam da raiz do projeto");
+static_assert(std::is_nothrow_copy_constructible_v<RegistroInvalido> &&
+                  std::is_nothrow_copy_constructible_v<ItemInacessivel>,
+              "E1: copiar a excecao durante o desenrolar nao pode lancar");
+
+static_assert(std::is_enum_v<MotivoRecusa> &&
+                  !std::is_convertible_v<MotivoRecusa, int>,
+              "E3: MotivoRecusa e um enum class (sem conversao implicita)");
+static_assert(std::is_same_v<decltype(descrever(MotivoRecusa{})), std::string_view>,
+              "E3: descrever devolve string_view, sem alocar");
 
 #endif
