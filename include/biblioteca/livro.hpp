@@ -2,14 +2,16 @@
 #define BIBLIOTECA_LIVRO_HPP
 
 #include <string>
+#include "biblioteca/contador_de_instancias.hpp"
 #include "biblioteca/emprestavel.hpp"
 #include "biblioteca/item_acervo.hpp"
 
 
-class Livro final : public ItemAcervo, public Emprestavel {
+class Livro final : public ItemAcervo,
+                     public Emprestavel,
+                     public contador_de_instancias<Livro> {
 public:
     Livro(std::string titulo, int ano, std::string autor);
-    ~Livro() override;
 
     std::string tipo() const override;
     std::string detalhe() const override;
@@ -21,15 +23,9 @@ public:
 
     const std::string& getAutor() const;
 
-    static int vivos();
-    static int criados();
-
 private:
     std::string autor_;
     bool emprestado_;
-
-    static int vivos_;
-    static int criados_;
 };
 
 #endif
